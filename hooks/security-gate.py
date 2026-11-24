@@ -73,6 +73,7 @@ VERDICT_RE = re.compile(
 FORBIDDEN_IN_VERDICT = re.compile(r"[;&|`<>\n\r]|\$\(")
 # Anything mentioning the security dir / state file is treated as tampering.
 TAMPER_RE = re.compile(r"\.claude/security|state\.json|\bcd\b[^;&|]*\bsecurity\b")
+VERDICT_AGENT = "security-master"
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
@@ -103,6 +104,10 @@ def main():
         return
     cmd = ti.get("command", "")
     if is_verdict_call(cmd):
+        # agent_type is set by Claude Code itself (not by tool_input) when a subagent
+        # runs the tool, so the main chat cannot hand out its own verdicts.
+        if data.get("agent_type") != VERDICT_AGENT:
+            deny("SECURITY GATE: вердикт выносит только агент security-master.")
         return
     if TAMPER_RE.search(cmd):
         deny(tamper)

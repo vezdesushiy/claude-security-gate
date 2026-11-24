@@ -5,7 +5,10 @@ sys.path.insert(0, __import__("os").path.expanduser("~/.claude/security"))
 import seclib as s
 
 prompt = json.load(sys.stdin).get("prompt", "")
-nums = set(re.findall(r"(?:принимаю\s+риск|accept\s+risk)\s*[№#]?\s*(\d+)", prompt, re.I))
+# The whole message must be the confirmation: UserPromptSubmit also fires on
+# background-agent reports and cross-session messages, which are longer text.
+m = re.fullmatch(r"\s*(?:принимаю\s+риск|accept\s+risk)\s*[№#]?\s*(\d+)\s*\.?\s*", prompt, re.I)
+nums = {m.group(1)} if m else set()
 if not nums:
     sys.exit(0)
 st = s.load()
