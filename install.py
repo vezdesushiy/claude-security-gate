@@ -39,7 +39,7 @@ def main():
         if not isinstance(cfg.get("hooks", {}), dict):
             sys.exit('"hooks" in settings.json is not an object; nothing was changed.')
     py = shlex.quote(sys.executable or "python3")
-    add_hook(cfg, "PreToolUse", "Bash|Edit|Write",
+    add_hook(cfg, "PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit",
              f"{py} -I {os.path.join(CLAUDE, 'hooks/security-gate.py')}")
     add_hook(cfg, "UserPromptSubmit", None,
              f"{py} -I {os.path.join(CLAUDE, 'hooks/security-confirm.py')}")

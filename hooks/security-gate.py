@@ -7,15 +7,25 @@ Flow per command (keyed by sha of exact command text):
 Owner confirms are recorded only by security-confirm.py (UserPromptSubmit),
 so the model cannot fake them. State file edits by the model are blocked here.
 """
-import json, re, sys
+import json, os, re, sys
 sys.path.insert(0, __import__("os").path.expanduser("~/.claude/security"))
 import seclib as s
 
 NEED = {"green": 0, "yellow": 1, "red": 2}
 
 RISKY = [
-    r"\b(pip3?|uv\s+pip|pipx|uv\s+tool)\s+install\s+(?!-r\b|-e\s+\.|\.\s*$)\S",
+    r"\b(pip[\d.]*|uv\s+pip|pipx|uv\s+tool)\s+install\s+(?!-r\b|-e\s+\.|\.\s*$)\S",
     r"\buvx\s+\S",
+    r"\bbunx\s+\S",
+    r"\bnpm\s+exec\b",
+    r"\b(pnpm|yarn)\s+dlx\b",
+    r"\bdeno\s+(run|install)\b[^;&|]*\bhttps?:",
+    r"\bdocker\s+(run|pull)\b",
+    r"\bpodman\s+(run|pull)\b",
+    r"\bgit\s+submodule\s+add\b",
+    # process substitution: bash <(curl ...), source <(wget ...)
+    r"\b((ba|z)?sh|source|python3?)\s+<\(\s*(curl|wget)\b",
+    r"(^|[;&|\s])\.\s+<\(\s*(curl|wget)\b",
     r"\b(npm|pnpm|yarn|bun)\s+(i|install|add)\s+(-g\s+|--global\s+)?[^-\s]",
     r"\bnpx\s+(-y\s+)?\S",
     r"\bbrew\s+install\b",
@@ -54,20 +64,48 @@ def deny(msg):
     sys.exit(0)
 
 
+HOME = os.path.expanduser("~")
+SEC_DIR = os.path.realpath(os.path.join(HOME, ".claude", "security"))
+# The only command allowed to touch the security dir: an exact verdict call.
+VERDICT_RE = re.compile(
+    r"^python3 -I (~|" + re.escape(HOME) + r")/\.claude/security/verdict\.py "
+    r"\d+ (green|yellow|red) .+$")
+FORBIDDEN_IN_VERDICT = re.compile(r"[;&|`<>\n\r]|\$\(")
+# Anything mentioning the security dir / state file is treated as tampering.
+TAMPER_RE = re.compile(r"\.claude/security|state\.json|\bcd\b[^;&|]*\bsecurity\b")
+WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+
+
+def is_verdict_call(cmd):
+    c = cmd.strip()
+    return bool(VERDICT_RE.match(c)) and not FORBIDDEN_IN_VERDICT.search(c)
+
+
+def in_sec_dir(path):
+    if not path:
+        return False
+    p = os.path.realpath(os.path.expanduser(path))
+    return p == SEC_DIR or p.startswith(SEC_DIR + os.sep)
+
+
 def main():
     data = json.load(sys.stdin)
     tool = data.get("tool_name", "")
     ti = data.get("tool_input", {}) or {}
+    tamper = "SECURITY GATE: папку ~/.claude/security меняют только хуки и verdict.py."
 
-    # Protect state from the model itself
-    target = ti.get("command", "") + " " + ti.get("file_path", "")
-    if "security/state.json" in target and "verdict.py" not in target:
-        deny("SECURITY GATE: журнал подтверждений меняет только пользователь своими сообщениями.")
     if tool != "Bash":
+        if tool not in WRITE_TOOLS:
+            return  # Read/Grep of the risk log is fine
+        for key in ("file_path", "notebook_path", "path"):
+            if in_sec_dir(ti.get(key, "")):
+                deny(tamper)
         return
     cmd = ti.get("command", "")
-    if "security/verdict.py" in cmd:
+    if is_verdict_call(cmd):
         return
+    if TAMPER_RE.search(cmd):
+        deny(tamper)
     code = code_only(cmd)
     if not any(re.search(p, code) for p in RISKY):
         return

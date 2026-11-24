@@ -14,6 +14,7 @@ if not c:
 if c.get("level") and {"green": 0, "yellow": 1, "red": 2}[level] < {"green": 0, "yellow": 1, "red": 2}[c["level"]]:
     sys.exit(f"#{n} already {c['level']}; verdict can't be lowered")
 c["level"], c["summary"] = level, summary
+c["confirms"] = []  # confirmations given before this verdict do not count
 s.save(st)
 mark = {"green": "🟢", "yellow": "🟡", "red": "🔴"}[level]
 s.log(f"№{n} ВЕРДИКТ {mark} {level}: {summary}")
