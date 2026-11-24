@@ -18,11 +18,11 @@
 4. Restart Claude Code (close and reopen the session).
 5. Check it works — ask Claude: *"run `npm install left-pad`"*. You should see `🛡 SECURITY GATE — check #1`, then Claude calls the `security-master` agent and shows a verdict.
 
-**Confirming a risk.** 🟢 runs by itself. 🟡 — send one message `Accept risk 1`. 🔴 — send `Accept risk 1` twice, as two separate messages. Then ask Claude to repeat the command.
+**Confirming a risk.** 🟢 runs by itself. 🟡 — send one message that says only `Accept risk 1`. 🔴 — send `Accept risk 1` twice, as two separate messages. Then ask Claude to repeat the command.
 
 **Journal:** `~/.claude/security/risk-log.md`.
 
-**Uninstall:** restore the backup (`cp ~/.claude/settings.json.bak-<date> ~/.claude/settings.json`) or delete the two `security-*` hook entries by hand, then remove `~/.claude/agents/security-master.md`, `~/.claude/hooks/security-gate.py`, `~/.claude/hooks/security-confirm.py`, `~/.claude/security/`.
+**Uninstall:** `python3 install.py --uninstall` (asks before deleting your risk journal). Backups of your settings are kept as `~/.claude/settings.json.bak-<date>`.
 
 ## Русский
 
@@ -42,8 +42,8 @@
 4. Перезапустить Claude Code.
 5. Проверить — попросить Claude: *«выполни `npm install left-pad`»*. Должно появиться `🛡 SECURITY GATE — проверка №1`, затем Claude вызовет агента `security-master` и покажет вердикт.
 
-**Подтверждение риска.** 🟢 — выполняется сама. 🟡 — одно сообщение `Принимаю риск 1`. 🔴 — два отдельных сообщения `Принимаю риск 1`. После этого попросить Claude повторить команду.
+**Подтверждение риска.** 🟢 — выполняется сама. 🟡 — одно сообщение, в котором только `Принимаю риск 1`. 🔴 — два отдельных сообщения `Принимаю риск 1`. После этого попросить Claude повторить команду.
 
 **Журнал:** `~/.claude/security/risk-log.md`.
 
-**Удаление:** вернуть копию settings.json или вручную убрать два хука `security-*`, затем удалить файлы агента, хуков и папку `~/.claude/security/`.
+**Удаление:** `python3 install.py --uninstall` (перед удалением журнала спросит). Копии настроек лежат рядом: `~/.claude/settings.json.bak-<дата>`.
