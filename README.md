@@ -1,45 +1,61 @@
 # claude-security-gate
 
-A security gate for [Claude Code](https://claude.com/claude-code): before Claude installs or runs third-party code on your machine, a dedicated `security-master` agent reviews it and gives a green / yellow / red verdict. Risky installs need your explicit confirmation — typed by you, not by the model.
+A security gate for [Claude Code](https://claude.com/claude-code): before Claude installs or runs third-party code on your machine, a dedicated `security-master` agent reviews it and gives a green / yellow / red verdict. Risky installs need your explicit confirmation.
 
 ## What it catches
 
-`pip/uv/pipx install`, `npm/pnpm/yarn/bun add`, `npx`, `uvx`, `brew install/tap`, `gem/cargo/go install`, `git clone`, `curl | sh`, `curl | python`, `claude mcp add`, `claude plugin install`, `launchctl load`, and writes into `LaunchAgents/LaunchDaemons`.
+- Package installs: `pip` / `pip3.x` / `python -m pip` / `uv pip` / `pipx` / `uv tool install`, `npm` / `pnpm` / `yarn` / `bun add|install`, `gem` / `cargo` / `go install`, `brew install` / `brew tap`
+- Run-without-install: `npx`, `uvx`, `bunx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `deno run <url>`
+- Remote scripts: `curl … | sh`, `curl … | python`, `bash <(curl …)`, `source <(curl …)`
+- Foreign code in other forms: `git clone`, `git submodule add`, `docker run|pull`, `podman run|pull`, `claude mcp add`, `claude plugin install`
+- Autostart: `launchctl load|bootstrap`, writes into `LaunchAgents` / `LaunchDaemons`
 
 ## How it works
 
 1. Claude runs a risky command → the `PreToolUse` hook blocks it and opens check **#N**.
-2. Claude launches the `security-master` agent. It looks up the package (PyPI / npm / GitHub), reads install scripts without running them, and records a verdict with `verdict.py`.
+2. Claude launches the `security-master` subagent. It looks up the package (PyPI / npm / GitHub), reads install scripts without running them, and records a verdict with `verdict.py`.
 3. Claude repeats the exact command:
    - 🟢 green — runs;
-   - 🟡 yellow — you send one message `Accept risk N` (or `Принимаю риск N`);
+   - 🟡 yellow — you send one message that says only `Accept risk N` (or `Принимаю риск N`);
    - 🔴 red — you send that message **twice**, as two separate messages.
-4. Confirmations are recorded by a `UserPromptSubmit` hook from *your* messages only. The hook blocks the model from editing the state file (see Limits), and a verdict can't be lowered.
+4. Each approval is one-time: running the same command again opens a new check.
 
-Everything is logged to `~/.claude/security/risk-log.md`. The log stores full command text, including any tokens typed into a command — keep it private, never publish it.
+Install: `python3 install.py` — step-by-step guide (EN/RU) in [INSTALL.md](INSTALL.md).
 
-## Install
+## What it protects against the model itself
 
-```bash
-git clone https://github.com/<you>/claude-security-gate
-cd claude-security-gate
-python3 install.py
-```
+- **Verdicts.** `verdict.py` is accepted only when Claude Code reports that the call comes from the `security-master` subagent (the `agent_type` field of the hook input, set by Claude Code, not by the model). The main chat cannot hand itself a green light. The call must be one plain command — no `;`, `&&`, `|`, `>`, `$(…)` or line breaks.
+- **A verdict can't be lowered**, and confirmations given before the verdict don't count.
+- **State files.** Edit / Write / MultiEdit / NotebookEdit into `~/.claude/security/` are blocked, and so is any shell command that mentions that folder or `state.json`.
+- **Confirmations** are counted only when the whole message is `Accept risk N` / `Принимаю риск N`.
 
-Step-by-step guide (EN/RU): [INSTALL.md](INSTALL.md).
+## Limits — read before relying on it
 
-The installer copies files into `~/.claude/` and adds two hooks to `~/.claude/settings.json` (a timestamped backup is made first). Restart Claude Code afterwards.
+This is a speed bump, not a sandbox.
 
-Requirements: Python 3.8+, macOS or Linux. The agent uses the `opus` model by default — change `model:` in `agents/security-master.md` if you like.
-
-## Limits
-
-This is a speed bump, not a sandbox. Pattern matching can be bypassed (e.g. a command assembled from variables, or code downloaded and run by an already-installed tool). The state file is protected by text matching only, so a determined model could still bypass it. The agent's prompt is in Russian; it answers in Russian unless you edit it.
+- Detection is pattern matching on the command text. A command assembled from variables, an alias, or code downloaded and run by an already-installed tool will slip through.
+- Folder protection is text matching too (no signature on the state file yet), so a determined model can find a way around it.
+- **Confirmations are not proof that a human typed them.** Claude Code runs `UserPromptSubmit` hooks not only on your messages but also on background-agent reports and messages from other sessions ([docs](https://code.claude.com/docs/en/hooks.md)). Requiring the whole message to be the confirmation makes accidental approval unlikely, but a message consisting of exactly `Accept risk N` from such a source would still count.
+- The `security-master` agent itself is a model: it can be fooled by a well-disguised package.
+- **Privacy of the journal.** `~/.claude/security/risk-log.md` and `state.json` store the full text of every stopped command (including any tokens typed into it) and the folder it was run from. Keep them private; never commit or share them.
+- **Cost.** The agent runs on the `opus` model by default, and every stopped command costs one agent run from your Claude usage. Change `model:` in `agents/security-master.md` to make it cheaper.
+- The agent's prompt is in Russian and it answers in Russian unless you edit it.
 
 ## Uninstall
 
-Delete the two hook entries from `~/.claude/settings.json` and the files `agents/security-master.md`, `hooks/security-gate.py`, `hooks/security-confirm.py`, `security/` in `~/.claude/`.
+```bash
+python3 install.py --uninstall          # removes our 2 hooks and 5 files; asks before deleting your risk journal
+python3 install.py --uninstall --purge  # also deletes ~/.claude/security without asking
+```
+
+Every install/uninstall saves a copy of your settings as `~/.claude/settings.json.bak-<date>`; to roll back by hand, copy one back over `settings.json`. Add `--dry-run` to any command to see what it would change.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
 
 ## License
 
-MIT
+MIT. Security issues: see [SECURITY.md](SECURITY.md).
