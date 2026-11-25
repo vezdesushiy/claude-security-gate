@@ -11,7 +11,6 @@ import json, os, re, sys
 sys.path.insert(0, __import__("os").path.expanduser("~/.claude/security"))
 import seclib as s
 
-NEED = {"green": 0, "yellow": 1, "red": 2}
 
 RISKY = [
     r"\b(pip[\d.]*|uv\s+pip|pipx|uv\s+tool)\s+install\s+(?!-r\b|-e\s+\.|\.\s*$)\S",
@@ -93,7 +92,7 @@ def main():
     data = json.load(sys.stdin)
     tool = data.get("tool_name", "")
     ti = data.get("tool_input", {}) or {}
-    tamper = "SECURITY GATE: папку ~/.claude/security меняют только хуки и verdict.py."
+    tamper = "🛡 SECURITY GATE: ~/.claude/security is changed only by the gate hooks and verdict.py."
 
     if tool != "Bash":
         if tool not in WRITE_TOOLS:
@@ -107,7 +106,7 @@ def main():
         # agent_type is set by Claude Code itself (not by tool_input) when a subagent
         # runs the tool, so the main chat cannot hand out its own verdicts.
         if data.get("agent_type") != VERDICT_AGENT:
-            deny("SECURITY GATE: вердикт выносит только агент security-master.")
+            deny("🛡 SECURITY GATE: only the security-master agent can record a verdict.")
         return
     if TAMPER_RE.search(cmd):
         deny(tamper)
@@ -115,26 +114,32 @@ def main():
     if not any(re.search(p, code) for p in RISKY):
         return
 
-    st = s.load()
+    try:
+        st = s.load()
+    except s.TamperError as e:
+        deny(f"🛡 SECURITY GATE: {e}")
     h = s.cmd_hash(cmd)
     chk = next((c for c in st["checks"].values() if c["hash"] == h and not c.get("used")), None)
     if chk is None:
         n = s.new_check(st, cmd, data.get("cwd", ""))
         s.save(st)
-        deny(f"🛡 SECURITY GATE — проверка №{n}. Команда ставит/запускает чужой код.\n"
-             f"Запусти агента security-master с этой командой и номером {n}; "
-             f"он вынесет вердикт через ~/.claude/security/verdict.py. Потом повтори команду дословно.")
+        deny(f"🛡 SECURITY GATE — check #{n}. This command installs or runs third-party code.\n"
+             f"Launch the security-master agent with this exact command and number {n}; "
+             f"it records a verdict via ~/.claude/security/verdict.py. Then show the user the "
+             f"verdict and risks, and repeat the command verbatim after they confirm.")
     if not chk.get("level"):
-        deny(f"🛡 Проверка №{chk['n']} ещё без вердикта security-master.")
-    need = NEED[chk["level"]]
+        deny(f"🛡 Check #{chk['n']} has no verdict from security-master yet.")
+    need = s.NEED[chk["level"]]
     got = len(chk.get("confirms", []))
     if got < need:
-        deny(f"🛡 Проверка №{chk['n']}: риск {chk['level'].upper()}. "
-             f"Нужно подтверждений пользователя: {need}, есть {got}. "
-             f"Покажи пользователю риски; он пишет отдельным сообщением «Принимаю риск {chk['n']}».")
+        deny(f"🛡 Check #{chk['n']}: risk {chk['level'].upper()}. "
+             f"User confirmations needed: {need}, have {got}. Show the user the verdict and risks; "
+             f"they confirm by sending a message that says only \"Accept risk {chk['n']}\" "
+             f"(or \"Принимаю риск {chk['n']}\")"
+             + (", as two separate messages." if need == 2 else "."))
     chk["used"] = s.now()
     s.save(st)
-    s.log(f"№{chk['n']} ВЫПОЛНЕНО ({chk['level']}, подтверждений {got}): `{cmd}`")
+    s.log(f"#{chk['n']} RUN ({chk['level']}, confirmations {got}): `{cmd}`")
 
 
 if __name__ == "__main__":
@@ -143,4 +148,4 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as e:  # fail closed for risky, but never block on our own bug silently
-        deny(f"🛡 SECURITY GATE сломался ({e}). Сообщи пользователю.")
+        deny(f"🛡 SECURITY GATE crashed ({e}). Tell the user; the command was blocked.")
