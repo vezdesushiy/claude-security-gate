@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.2.0 — unreleased
+- Every verdict, green included, needs one user confirmation (red needs two).
+- `state.json` is HMAC-signed (key in `~/.claude/security/.key`, 0600); a hand-edited journal freezes all checks.
+- Agent prompt and hook messages in English; the agent answers in the user's language.
 - Verdicts are accepted only from the `security-master` subagent (`agent_type` in hook input).
 - `verdict.py` exception is an exact match: no chained commands, pipes, redirects or `$(…)`.
 - Any command mentioning `~/.claude/security` or `state.json` is blocked; Edit/Write/MultiEdit/NotebookEdit into that folder are blocked.
