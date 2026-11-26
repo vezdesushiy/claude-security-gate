@@ -19,13 +19,43 @@ SETTINGS = os.path.join(CLAUDE, "settings.json")
 SEC_DIR = os.path.join(CLAUDE, "security")
 FILES = ["agents/security-master.md", "hooks/security-gate.py", "hooks/security-confirm.py",
          "hooks/security-watch.py", "security/seclib.py", "security/verdict.py"]
-HOOKS = [("PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks/security-gate.py"),
+HOOKS = [("PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*", "hooks/security-gate.py"),
          ("PostToolUse", "Bash", "hooks/security-watch.py"),
          ("UserPromptSubmit", None, "hooks/security-confirm.py")]
 
 
-def ours(cmd):
-    return any(cmd.rstrip().strip("'\"").endswith(rel) for _, _, rel in HOOKS)
+def ours(cmd, rel=None):
+    """Is this hook command one of ours? Only an exact path under ~/.claude/hooks counts,
+    so a namesake script that belongs to another tool is never touched."""
+    try:
+        last = shlex.split(cmd)[-1]
+    except (ValueError, IndexError):
+        return False
+    last = os.path.expanduser(last)
+    rels = [rel] if rel else [r for _, _, r in HOOKS]
+    return any(last == os.path.join(CLAUDE, r) for r in rels)
+
+
+def check_shape(cfg):
+    for event, groups in cfg.get("hooks", {}).items():
+        ok = isinstance(groups, list) and all(
+            isinstance(g, dict) and isinstance(g.get("hooks", []), list)
+            and all(isinstance(h, dict) for h in g.get("hooks", [])) for g in groups)
+        if not ok:
+            sys.exit(f'settings.json: "hooks.{event}" has an unexpected shape; nothing was changed.')
+
+
+def stamp(path):
+    base = f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
+    out, i = base, 1
+    while os.path.exists(out):  # never overwrite an earlier backup
+        out, i = f"{base}-{i}", i + 1
+    return out
+
+
+def differs(a, b):
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        return fa.read() != fb.read()
 
 
 def load_settings():
@@ -38,16 +68,14 @@ def load_settings():
         sys.exit(f"~/.claude/settings.json is not valid JSON ({e}). Fix it first; nothing was changed.")
     if not isinstance(cfg, dict) or not isinstance(cfg.get("hooks", {}), dict):
         sys.exit('settings.json or its "hooks" is not an object; nothing was changed.')
+    check_shape(cfg)
     return cfg
 
 
 def backup():
     if not os.path.exists(SETTINGS):
         return
-    base = f"{SETTINGS}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
-    path, i = base, 1
-    while os.path.exists(path):  # never overwrite an earlier backup
-        path, i = f"{base}-{i}", i + 1
+    path = stamp(SETTINGS)
     shutil.copy2(SETTINGS, path)
     print(f"backup: {path}")
 
@@ -61,18 +89,26 @@ def save_settings(cfg):
 
 
 def add_hooks(cfg):
+    # An entry left by an older version (other matcher or command) is replaced.
     py = shlex.quote(sys.executable or "python3")
     added = []
     for event, matcher, rel in HOOKS:
         groups = cfg.setdefault("hooks", {}).setdefault(event, [])
-        if any(ours(h.get("command", "")) for g in groups for h in g.get("hooks", [])):
-            continue
         entry = {"hooks": [{"type": "command",
                             "command": f"{py} -I {shlex.quote(os.path.join(CLAUDE, rel))}"}]}
         if matcher:
             entry["matcher"] = matcher
+        mine = [g for g in groups if any(ours(h.get("command", ""), rel) for h in g.get("hooks", []))]
+        if mine == [entry]:
+            continue
+        for g in mine:  # drop the old entry, keep foreign hooks that share its group
+            rest = [h for h in g["hooks"] if not ours(h.get("command", ""), rel)]
+            if rest:
+                g["hooks"] = rest
+            else:
+                groups.remove(g)
         groups.append(entry)
-        added.append(f"{event}: {rel}")
+        added.append(f"{event}: {rel}" + (" (updated)" if mine else ""))
     return added
 
 
@@ -98,12 +134,16 @@ def install(dry):
     added = add_hooks(cfg)
     for rel in FILES:
         print("would copy" if dry else "copy", "->", os.path.join("~/.claude", rel))
-    print("hooks to add:", added or "none (already installed)")
+    print("hooks to add or update:", added or "none (already installed)")
     if dry:
         return
     for rel in FILES:
         dst = os.path.join(CLAUDE, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.exists(dst) and differs(os.path.join(SRC, rel), dst):
+            kept = stamp(dst)  # the installed copy differs: older version or your own edits
+            shutil.copy2(dst, kept)
+            print(f"backup: {kept}")
         shutil.copy2(os.path.join(SRC, rel), dst)
         if rel.startswith("hooks/") or rel.endswith("verdict.py"):
             os.chmod(dst, 0o755)

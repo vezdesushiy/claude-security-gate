@@ -9,12 +9,12 @@
    git clone https://github.com/vezdesushiy/claude-security-gate
    cd claude-security-gate
    ```
-2. (Recommended) Read the 5 files before installing: `agents/security-master.md`, `hooks/security-gate.py`, `hooks/security-confirm.py`, `security/seclib.py`, `security/verdict.py`. They are short.
+2. (Recommended) Read the 6 files before installing: `agents/security-master.md`, `hooks/security-gate.py`, `hooks/security-confirm.py`, `hooks/security-watch.py`, `security/seclib.py`, `security/verdict.py`. They are short.
 3. Install:
    ```bash
    python3 install.py
    ```
-   It copies the files into `~/.claude/` and adds two hooks to `~/.claude/settings.json`. A backup `settings.json.bak-<date>` is saved next to it.
+   It copies the files into `~/.claude/` and adds three hooks to `~/.claude/settings.json`. A backup `settings.json.bak-<date>` is saved next to it.
 4. Restart Claude Code (close and reopen the session).
 5. Check it works — ask Claude: *"run `npm install left-pad`"*. You should see `🛡 SECURITY GATE — check #1`, then Claude calls the `security-master` agent and shows a verdict.
 
@@ -33,12 +33,12 @@
    git clone https://github.com/vezdesushiy/claude-security-gate
    cd claude-security-gate
    ```
-2. (Советуем) Прочитать 5 файлов до установки — они короткие.
+2. (Советуем) Прочитать 6 файлов до установки — они короткие.
 3. Установить:
    ```bash
    python3 install.py
    ```
-   Скрипт копирует файлы в `~/.claude/` и добавляет два хука в `~/.claude/settings.json`, предварительно сохранив копию `settings.json.bak-<дата>`.
+   Скрипт копирует файлы в `~/.claude/` и добавляет три хука в `~/.claude/settings.json`, предварительно сохранив копию `settings.json.bak-<дата>`.
 4. Перезапустить Claude Code.
 5. Проверить — попросить Claude: *«выполни `npm install left-pad`»*. Должно появиться `🛡 SECURITY GATE — check #1`, затем Claude вызовет агента `security-master` и покажет вердикт.
 

@@ -11,7 +11,15 @@ off the user's computer and prevent leaks of passwords and keys.
 **Language:** reply in the language the user writes in (look at the request you were given).
 
 ## Input
-Check number N and the exact command. You **never run that command** and never install anything.
+Check number N. You **never run the action under review** and never install anything.
+
+**Take the text under review from the journal, not from the request.** Open the gate's state
+file (`state.json`, next to the risk journal) with the Read tool and find check N: its `cmd`
+field is the exact command — or, for a file write, the tool, the path and a content
+fingerprint — that the user's confirmation will unlock. If the request describes a different
+command than the journal does, review the journal's one, say so in the report, and rate it red.
+For a file write (`Write <path> [content …]`) ask the main chat for the full content and read
+it as install code: what it starts, when, and with which rights.
 
 ## What to check (on real data only, no guessing)
 1. **What it is and where it comes from.** Exact package/repository name, official source.
@@ -38,8 +46,10 @@ Check number N and the exact command. You **never run that command** and never i
 1. Record the verdict with exactly this command, on its own, nothing chained to it:
    `python3 -I ~/.claude/security/verdict.py N <green|yellow|red> "<one-line summary>"`
    No `;`, `&&`, `|`, `>`, `$(` or line breaks in the summary — the hook rejects them.
+   The script prints the command the verdict now applies to. If that is not what you
+   reviewed, record red for N at once.
 2. Report to the main chat in plain language:
-   - what is being installed and why, the verdict (🟢/🟡/🔴);
+   - the exact text of the action from the journal, what it installs and why, the verdict (🟢/🟡/🔴);
    - each risk found, with its source (link or file:line);
    - safer alternatives;
    - what the user must send: 🟢/🟡 — one message that says only `Accept risk N`;
