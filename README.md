@@ -38,6 +38,14 @@ Step-by-step guide (EN/RU) in [INSTALL.md](INSTALL.md).
 - **State files.** Edit / Write / MultiEdit / NotebookEdit into `~/.claude/security/` are blocked, and so is any shell command that mentions that folder or `state.json`.
 - **Confirmations** are counted only when the whole message is `Accept risk N` / `Принимаю риск N`.
 
+## After-the-fact alarm
+
+A `PostToolUse` hook (`security-watch.py`) runs after every shell command and compares the usual install and autostart locations with the previous run: LaunchAgents/LaunchDaemons, systemd user units, `~/.config/autostart`, crontab, Homebrew Cellar/Caskroom, global `node_modules`, pipx/uv tools, `~/.local/bin`, `~/.cargo/bin`, `~/go/bin`, `~/.bun/bin`, Python user site-packages and `~/.claude/plugins`. Anything new is written to the journal and reported to Claude, which is told to warn you. This catches installs that slipped past the text-based gate.
+
+## Want a real wall? Turn on the Claude Code sandbox
+
+Claude Code has a built-in sandbox for shell commands ([docs](https://code.claude.com/docs/en/sandboxing.md)): writes only to the project and temp folders, network only to allowed domains. Combined with this gate it closes most bypasses. Read the docs before enabling it: deny reading `~/.ssh` and similar explicitly, turn off the unsandboxed-retry escape (`allowUnsandboxedCommands: false`), and keep the domain allowlist narrow. MCP servers and plugins run outside the sandbox, which is why this gate still checks them.
+
 ## Limits — read before relying on it
 
 This is a speed bump, not a sandbox.

@@ -71,7 +71,8 @@ VERDICT_RE = re.compile(
     r"\d+ (green|yellow|red) .+$")
 FORBIDDEN_IN_VERDICT = re.compile(r"[;&|`<>\n\r]|\$\(")
 # Anything mentioning the security dir / state file is treated as tampering.
-TAMPER_RE = re.compile(r"\.claude/security|state\.json|\bcd\b[^;&|]*\bsecurity\b")
+# `cd security` / `cd ~/.claude && cd security`, but not a folder like `claude-security-gate`.
+TAMPER_RE = re.compile(r"\.claude/security|state\.json|\.key\b|\bcd\b[^;&|]*(^|[\s/])security(/|\s|$|[;&|])")
 VERDICT_AGENT = "security-master"
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 

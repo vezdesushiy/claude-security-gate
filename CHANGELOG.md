@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.2.0 — unreleased
+- After-the-fact alarm: `security-watch.py` (PostToolUse) reports new items in install/autostart locations.
+- Fix: the folder-protection rule no longer blocks `cd` into folders that merely contain the word "security" (e.g. this repo).
+- README: how to pair the gate with the Claude Code sandbox.
 - Every verdict, green included, needs one user confirmation (red needs two).
 - `state.json` is HMAC-signed (key in `~/.claude/security/.key`, 0600); a hand-edited journal freezes all checks.
 - Agent prompt and hook messages in English; the agent answers in the user's language.

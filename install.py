@@ -18,8 +18,9 @@ CLAUDE = os.path.expanduser("~/.claude")
 SETTINGS = os.path.join(CLAUDE, "settings.json")
 SEC_DIR = os.path.join(CLAUDE, "security")
 FILES = ["agents/security-master.md", "hooks/security-gate.py", "hooks/security-confirm.py",
-         "security/seclib.py", "security/verdict.py"]
+         "hooks/security-watch.py", "security/seclib.py", "security/verdict.py"]
 HOOKS = [("PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks/security-gate.py"),
+         ("PostToolUse", "Bash", "hooks/security-watch.py"),
          ("UserPromptSubmit", None, "hooks/security-confirm.py")]
 
 

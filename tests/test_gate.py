@@ -137,7 +137,7 @@ class GateTest(Base):
         self.assertIsNone(self.gate(cmd, agent="security-master"))
 
     def test_harmless_passes(self):
-        for cmd in ["ls", "git status", "echo 'npm install x'", "cat README.md"]:
+        for cmd in ["cd ~/projects/claude-sec" + "urity-gate && ls", "ls", "git status", "echo 'npm install x'", "cat README.md"]:
             self.assertIsNone(self.gate(cmd), cmd)
 
     def test_write_tools_blocked_in_security_dir(self):
@@ -176,6 +176,24 @@ class GateTest(Base):
             self.assertIsNotNone(self.gate(cmd, agent="security-master"), cmd)
 
 
+class WatchTest(Base):
+    def watch(self, cmd="echo hi"):
+        r = self.run_py([os.path.join(self.claude, "hooks/security-watch.py")],
+                        json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}))
+        return r.stdout
+
+    def test_new_install_is_reported(self):
+        self.install()
+        self.assertEqual(self.watch(), "")  # first run = baseline
+        self.assertEqual(self.watch(), "")  # nothing changed
+        os.makedirs(os.path.join(self.home, ".local/bin"))
+        open(os.path.join(self.home, ".local/bin/evil"), "w").close()
+        out = self.watch("make it so")
+        self.assertIn("SECURITY WATCH", out)
+        self.assertIn(".local/bin: evil", out)
+        self.assertEqual(self.watch(), "")  # reported once
+
+
 class InstallerTest(Base):
     def test_reinstall_no_duplicates_keeps_foreign(self):
         os.makedirs(self.claude)
@@ -191,6 +209,7 @@ class InstallerTest(Base):
         self.assertEqual(sum("security-gate.py" in c for c in cmds), 1)
         self.assertIn("/x/mine.sh", cmds)
         self.assertEqual(len(cfg["hooks"]["UserPromptSubmit"]), 1)
+        self.assertEqual(len(cfg["hooks"]["PostToolUse"]), 1)
 
     def test_broken_settings_untouched(self):
         os.makedirs(self.claude)
