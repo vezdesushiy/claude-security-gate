@@ -84,3 +84,7 @@ python3 -m unittest discover -s tests
 ## License
 
 MIT. Security issues: see [SECURITY.md](SECURITY.md).
+
+## Who made this
+
+I am not a programmer. I run a business and build my own working processes with AI, and I made this gate for my own daily use. The ideas, the requirements and the decisions are mine; the code, the tests and the security review were written by Claude models under my direction (Claude Fable 5.2 at the time of this release). I use it every day — but treat it accordingly: read the code before you install it, and expect rough edges.
